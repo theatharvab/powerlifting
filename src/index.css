@@ -1,0 +1,150 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Design Tokens ──────────────────────────────────────── */
+:root {
+  --accent:           #D62832;
+  --accent-highlight: #F04444;
+  --accent-muted:     #572126;
+  --accent-rgb:       214, 40, 50;
+}
+
+/* ── Base ───────────────────────────────────────────────── */
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #101214;
+  color: #F1F2F2;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Scrollbars ─────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #1D2125;
+}
+::-webkit-scrollbar-thumb {
+  background: #30363B;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #92999F;
+}
+
+/* ── Typography utilities ───────────────────────────────── */
+.font-heading {
+  font-family: 'Barlow Condensed', sans-serif;
+}
+.font-mono {
+  font-family: 'IBM Plex Mono', monospace;
+}
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Accent-aware utilities (read from CSS var) ─────────── */
+.text-accent       { color: var(--accent); }
+.bg-accent         { background-color: var(--accent); }
+.border-accent     { border-color: var(--accent); }
+.ring-accent       { --tw-ring-color: var(--accent); }
+.text-accent-hl    { color: var(--accent-highlight); }
+.bg-accent-muted   { background-color: var(--accent-muted); }
+
+/* ── Component base classes ─────────────────────────────── */
+@layer components {
+  .card {
+    @apply bg-bg-panel border border-border rounded-card;
+  }
+  .card-elevated {
+    @apply bg-bg-elevated border border-border rounded-card;
+  }
+  .btn-primary {
+    @apply px-4 py-2 rounded-btn text-sm font-semibold transition-all duration-150
+           text-white;
+    background-color: var(--accent);
+  }
+  .btn-primary:hover {
+    background-color: var(--accent-highlight);
+  }
+  .btn-secondary {
+    @apply px-4 py-2 rounded-btn text-sm font-semibold transition-all duration-150
+           bg-bg-elevated border border-border text-text-primary hover:border-text-secondary;
+  }
+  .btn-ghost {
+    @apply px-3 py-1.5 rounded-btn text-sm font-medium transition-all duration-150
+           text-text-secondary hover:text-text-primary hover:bg-bg-elevated;
+  }
+  .input-field {
+    @apply w-full bg-bg-primary border border-border rounded-btn px-3 py-2 text-sm
+           text-text-primary font-mono placeholder:text-text-muted
+           focus:outline-none focus:border-text-secondary transition-colors;
+  }
+  .label {
+    @apply text-xs text-text-muted font-medium uppercase tracking-wider;
+  }
+  .metric-value {
+    @apply font-heading font-bold tabular-nums;
+    color: var(--accent);
+  }
+  .section-header {
+    @apply text-xs font-semibold uppercase tracking-widest text-text-muted border-b border-border pb-2 mb-3;
+  }
+  .nav-item {
+    @apply flex items-center gap-2.5 px-3 py-2 rounded-btn text-sm font-medium
+           text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-all duration-150;
+  }
+  .nav-item.active {
+    color: var(--accent);
+    background-color: var(--accent-muted);
+  }
+  .set-row {
+    @apply grid items-center gap-1.5 py-1.5 border-b border-border/50 last:border-0;
+  }
+  .badge {
+    @apply inline-flex items-center px-2 py-0.5 rounded text-2xs font-semibold uppercase tracking-wider;
+  }
+  .badge-accent {
+    background-color: var(--accent-muted);
+    color: var(--accent-highlight);
+  }
+}
+
+/* ── Number input – remove spinners ─────────────────────── */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type=number] { -moz-appearance: textfield; }
+
+/* ── Transition defaults ────────────────────────────────── */
+.transition-accent {
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+}
+
+/* ── PR flash animation ─────────────────────────────────── */
+@keyframes pr-flash {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+.pr-flash {
+  animation: pr-flash 1s ease-in-out 3;
+}
