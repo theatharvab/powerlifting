@@ -1,17 +1,18 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  Home, Dumbbell, History, TrendingUp, Calendar, Wrench, Trophy, Settings, Zap,
+  Home, Dumbbell, History, TrendingUp, Calendar, Wrench, Trophy, Settings, BookOpen,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
 const NAV_ITEMS = [
-  { to: '/',         label: 'Home',     icon: Home },
-  { to: '/train',    label: 'Train',    icon: Dumbbell },
-  { to: '/history',  label: 'History',  icon: History },
-  { to: '/progress', label: 'Progress', icon: TrendingUp },
-  { to: '/programs', label: 'Programs', icon: Calendar },
-  { to: '/tools',    label: 'Tools',    icon: Wrench },
+  { to: '/',           label: 'Home',      icon: Home },
+  { to: '/train',      label: 'Train',     icon: Dumbbell },
+  { to: '/history',    label: 'History',   icon: History },
+  { to: '/progress',   label: 'Progress',  icon: TrendingUp },
+  { to: '/exercises',  label: 'Exercises', icon: BookOpen },
+  { to: '/programs',   label: 'Programs',  icon: Calendar },
+  { to: '/tools',      label: 'Tools',     icon: Wrench },
 ];
 
 const SECONDARY_ITEMS = [
@@ -23,13 +24,13 @@ export function Sidebar() {
   return (
     <aside className="hidden md:flex flex-col w-56 shrink-0 bg-bg-secondary border-r border-border h-full">
       {/* Logo */}
-      <div className="flex items-center gap-2.5 px-4 py-4 border-b border-border">
-        <div className="w-7 h-7 bg-accent rounded flex items-center justify-center shrink-0">
-          <Zap size={14} className="text-white" />
+      <div className="flex items-center gap-3 px-4 py-4 border-b border-border">
+        <div className="w-7 h-7 bg-accent flex items-center justify-center shrink-0" style={{ clipPath: 'polygon(0 0, 100% 0, 100% 75%, 75% 100%, 0 100%)' }}>
+          <span className="font-heading font-black text-white text-xs leading-none">L</span>
         </div>
         <div>
-          <div className="font-heading font-bold text-sm leading-tight text-text-primary">IRON</div>
-          <div className="font-heading text-xs leading-tight text-text-muted tracking-widest">LOG</div>
+          <div className="font-heading font-black text-sm leading-none text-text-primary tracking-widest">LOCKOUT</div>
+          <div className="font-mono text-2xs leading-tight text-text-muted tracking-wider mt-0.5">AB LABS</div>
         </div>
       </div>
 
@@ -48,7 +49,7 @@ export function Sidebar() {
                 )
               }
             >
-              <Icon size={16} />
+              <Icon size={15} />
               <span>{label}</span>
             </NavLink>
           ))}
@@ -64,16 +65,16 @@ export function Sidebar() {
                 clsx('nav-item w-full', isActive && 'active')
               }
             >
-              <Icon size={16} />
+              <Icon size={15} />
               <span>{label}</span>
             </NavLink>
           ))}
         </div>
       </nav>
 
-      {/* Version */}
+      {/* Footer */}
       <div className="px-4 py-3 border-t border-border">
-        <p className="text-2xs text-text-muted font-mono">IRONLOG v1.0.0</p>
+        <p className="text-2xs text-text-muted font-mono">LOCKOUT v1.0 · AB LABS</p>
       </div>
     </aside>
   );

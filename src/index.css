@@ -148,3 +148,8 @@ input[type=number] { -moz-appearance: textfield; }
 .pr-flash {
   animation: pr-flash 1s ease-in-out 3;
 }
+
+/* ── Safe area insets (iPhone notch / home bar) ─────────── */
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px); }

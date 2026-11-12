@@ -1,245 +1,416 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { Plus, Dumbbell, TrendingUp, Trophy, Calendar, Zap } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Plus, Dumbbell, TrendingUp, Trophy, Calendar, ChevronRight,
+  Zap, ArrowRight, Clock, BarChart2, Settings,
+} from 'lucide-react';
 import { useStore } from '../../store';
-import { MetricCard } from '../../components/ui/MetricCard';
 import { Button } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
 import { formatDate, formatNumber } from '../../lib/utils';
-import { estimateOneRM, formatWeight } from '../../lib/calculations';
+import { estimateOneRM } from '../../lib/calculations';
+import { MiniStrengthChart } from './MiniStrengthChart';
 
 export default function HomePage() {
-  const { athlete, sessions, personalRecords, plannedWorkouts, activeSession, startWorkout, exercises, settings } = useStore();
+  const {
+    athlete, sessions, personalRecords, plannedWorkouts,
+    activeSession, startWorkout, exercises, settings,
+  } = useStore();
+  const navigate = useNavigate();
   const unit = settings.unit;
 
-  // Get best estimated 1RM for competition lifts
+  // ── Strength ───────────────────────────────────────────────────────────────
   function getBest1RM(exerciseId: string): number | null {
     const prs = personalRecords.filter((pr) => pr.exerciseId === exerciseId && pr.type === 'estimated1rm');
     if (prs.length === 0) return null;
     return Math.max(...prs.map((pr) => pr.estimatedOneRM ?? 0));
   }
 
-  const squatEx = exercises.find((e) => e.id === 'comp-squat');
-  const benchEx = exercises.find((e) => e.id === 'comp-bench');
-  const deadliftEx = exercises.find((e) => e.id === 'comp-deadlift');
-
-  const squat1RM = getBest1RM('comp-squat');
-  const bench1RM = getBest1RM('comp-bench');
+  const squat1RM    = getBest1RM('comp-squat');
+  const bench1RM    = getBest1RM('comp-bench');
   const deadlift1RM = getBest1RM('comp-deadlift');
-  const total = (squat1RM ?? 0) + (bench1RM ?? 0) + (deadlift1RM ?? 0);
-  const hasTotal = squat1RM && bench1RM && deadlift1RM;
+  const total       = (squat1RM ?? 0) + (bench1RM ?? 0) + (deadlift1RM ?? 0);
+  const hasTotal    = !!(squat1RM && bench1RM && deadlift1RM);
 
-  const recentSessions = sessions.slice(0, 5);
-  const upcoming = plannedWorkouts
-    .filter((pw) => pw.status === 'scheduled')
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 3);
+  // ── Weekly stats ───────────────────────────────────────────────────────────
+  const oneWeekAgo = useMemo(() => {
+    const d = new Date(); d.setDate(d.getDate() - 7); return d;
+  }, []);
 
-  // Weekly volume (last 7 days)
-  const oneWeekAgo = new Date();
-  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-  const weeklyVolume = sessions
-    .filter((s) => new Date(s.date) >= oneWeekAgo)
-    .reduce((total, s) =>
-      total + s.exercises.reduce((et, e) =>
-        et + e.sets.filter((st) => st.completed).reduce((sv, st) => sv + (st.weight ?? 0) * (st.reps ?? 0), 0)
-      , 0)
-    , 0);
+  const thisWeekSessions = useMemo(
+    () => sessions.filter((s) => new Date(s.date) >= oneWeekAgo),
+    [sessions, oneWeekAgo],
+  );
 
-  const weeklyFreq = sessions.filter((s) => new Date(s.date) >= oneWeekAgo).length;
+  const weeklyVolume = useMemo(() =>
+    thisWeekSessions.reduce((t, s) =>
+      t + s.exercises.reduce((et, e) =>
+        et + e.sets.filter((st) => st.completed)
+                   .reduce((sv, st) => sv + (st.weight ?? 0) * (st.reps ?? 0), 0), 0), 0),
+    [thisWeekSessions],
+  );
 
-  const recentPRs = personalRecords
+  const weeklyFreq = thisWeekSessions.length;
+
+  // ── Upcoming planned ───────────────────────────────────────────────────────
+  const today = new Date().toISOString().slice(0, 10);
+  const nextPlanned = plannedWorkouts
+    .filter((pw) => pw.status === 'scheduled' && pw.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+
+  // ── Recent sessions & PRs ─────────────────────────────────────────────────
+  const recentSessions = sessions.slice(0, 4);
+  const recentPRs      = [...personalRecords]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 3);
 
+  // ── Days trained this week label ──────────────────────────────────────────
+  const daysLabel = weeklyFreq === 0 ? 'No sessions yet' : `${weeklyFreq} session${weeklyFreq > 1 ? 's' : ''} this week`;
+
+  // ── New user empty state ──────────────────────────────────────────────────
   if (sessions.length === 0 && !athlete) {
     return (
-      <div className="p-4 md:p-8 max-w-3xl mx-auto">
-        <div className="mb-8">
-          <h1 className="font-heading font-bold text-4xl text-text-primary tracking-tight">IRONLOG</h1>
-          <p className="text-text-muted mt-1">Industrial performance tracking for competitive powerlifters.</p>
+      <div className="flex flex-col h-full">
+        {/* Mobile header */}
+        <div className="flex items-center justify-between px-4 pt-safe pt-4 pb-3 bg-bg-secondary border-b border-border">
+          <div>
+            <span className="font-heading font-black text-xl tracking-widest text-text-primary">LOCKOUT</span>
+          </div>
+          <Link to="/settings" className="text-text-muted hover:text-text-primary p-1">
+            <Settings size={18} />
+          </Link>
         </div>
-        <EmptyState
-          icon={<Zap size={48} />}
-          title="Welcome to IronLog"
-          description="Start your first workout to begin tracking your performance."
-          action={
-            <div className="flex gap-3 flex-wrap justify-center">
-              <Button variant="primary" onClick={() => startWorkout()}>
-                <Plus size={16} /> Start First Workout
-              </Button>
-              <Link to="/settings">
-                <Button variant="secondary">Setup Profile</Button>
-              </Link>
+
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-6">
+          <div>
+            <div className="w-16 h-16 bg-accent/10 border border-accent/30 flex items-center justify-center mx-auto mb-4"
+              style={{ clipPath: 'polygon(0 0, 100% 0, 100% 80%, 80% 100%, 0 100%)' }}>
+              <Zap size={28} className="text-accent" />
             </div>
-          }
-        />
+            <h1 className="font-heading font-black text-4xl text-text-primary tracking-widest mb-2">LOCKOUT</h1>
+            <p className="text-sm text-text-muted max-w-xs">
+              Powerlifting performance tracking for competitive athletes.
+            </p>
+          </div>
+
+          <div className="w-full max-w-xs space-y-3">
+            <Button variant="primary" fullWidth onClick={() => { startWorkout(); navigate('/train'); }}>
+              <Dumbbell size={16} /> Start First Workout
+            </Button>
+            <Link to="/settings" className="block">
+              <Button variant="secondary" fullWidth>Setup Athlete Profile</Button>
+            </Link>
+          </div>
+
+          <p className="text-2xs text-text-muted font-mono">AB LABS · v1.0</p>
+        </div>
       </div>
     );
   }
 
+  // ── Main dashboard ────────────────────────────────────────────────────────
+  const greeting = athlete?.name
+    ? `${athlete.name.split(' ')[0].toUpperCase()}`
+    : null;
+
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto">
-      {/* Page header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-heading font-bold text-3xl text-text-primary tracking-tight">
-            {athlete?.name ? `${athlete.name.toUpperCase()}` : 'DASHBOARD'}
-          </h1>
-          <p className="text-sm text-text-muted">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-          </p>
-        </div>
-        {activeSession ? (
-          <Link to="/train">
-            <Button variant="primary"><Dumbbell size={14} /> Resume Workout</Button>
-          </Link>
-        ) : (
-          <Link to="/train">
-            <Button variant="primary"><Plus size={14} /> New Workout</Button>
-          </Link>
-        )}
-      </div>
+    <div className="flex flex-col min-h-full bg-bg-primary">
 
-      {/* Strength Overview */}
-      <div>
-        <p className="section-header">Estimated Strength</p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <MetricCard
-            label="Squat E1RM"
-            value={squat1RM ? formatNumber(squat1RM, 1) : '—'}
-            unit={squat1RM ? unit : undefined}
-            highlight={!!squat1RM}
-            subValue="Estimated"
-          />
-          <MetricCard
-            label="Bench E1RM"
-            value={bench1RM ? formatNumber(bench1RM, 1) : '—'}
-            unit={bench1RM ? unit : undefined}
-            highlight={!!bench1RM}
-            subValue="Estimated"
-          />
-          <MetricCard
-            label="Deadlift E1RM"
-            value={deadlift1RM ? formatNumber(deadlift1RM, 1) : '—'}
-            unit={deadlift1RM ? unit : undefined}
-            highlight={!!deadlift1RM}
-            subValue="Estimated"
-          />
-          <MetricCard
-            label="Total"
-            value={hasTotal ? formatNumber(total, 0) : '—'}
-            unit={hasTotal ? unit : undefined}
-            highlight={!!hasTotal}
-            subValue="SBD Combined"
-          />
-        </div>
-      </div>
-
-      {/* Training Overview */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <MetricCard
-          label="Weekly Volume"
-          value={weeklyVolume > 0 ? formatNumber(weeklyVolume, 0) : '0'}
-          unit={weeklyVolume > 0 ? unit : undefined}
-          subValue="Last 7 days"
-          icon={<TrendingUp size={14} />}
-        />
-        <MetricCard
-          label="Weekly Sessions"
-          value={weeklyFreq}
-          subValue="Last 7 days"
-          icon={<Calendar size={14} />}
-        />
-        <MetricCard
-          label="Total Sessions"
-          value={sessions.length}
-          subValue="All time"
-          icon={<Dumbbell size={14} />}
-        />
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Recent Workouts */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <p className="section-header mb-0">Recent Workouts</p>
-            <Link to="/history" className="text-xs text-text-muted hover:text-accent transition-colors">View all</Link>
-          </div>
-          {recentSessions.length === 0 ? (
-            <p className="text-sm text-text-muted">No sessions recorded yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {recentSessions.map((s) => {
-                const volume = s.exercises.reduce(
-                  (t, e) => t + e.sets.filter((st) => st.completed).reduce((sv, st) => sv + (st.weight ?? 0) * (st.reps ?? 0), 0), 0
-                );
-                const setCount = s.exercises.reduce((t, e) => t + e.sets.filter((st) => st.completed).length, 0);
-                return (
-                  <div key={s.id} className="card p-3 flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-text-primary truncate">{s.name}</p>
-                      <p className="text-xs text-text-muted">{formatDate(s.date, 'relative')} · {setCount} sets · {formatNumber(volume, 0)} {unit}</p>
-                    </div>
-                  </div>
-                );
-              })}
+      {/* ── A. Mobile Header ──────────────────────────────────────────── */}
+      <div className="bg-bg-secondary border-b border-border px-4 pt-safe">
+        <div className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-3">
+            <div>
+              <span className="font-heading font-black text-lg tracking-widest text-text-primary leading-none">LOCKOUT</span>
+              {greeting && (
+                <p className="text-xs text-text-muted leading-none mt-0.5">
+                  {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                  {' · '}
+                  <span className="text-text-secondary">{greeting}</span>
+                </p>
+              )}
+              {!greeting && (
+                <p className="text-xs text-text-muted leading-none mt-0.5">
+                  {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                </p>
+              )}
             </div>
-          )}
-        </div>
-
-        {/* Recent PRs */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <p className="section-header mb-0">Recent PRs</p>
-            <Link to="/progress" className="text-xs text-text-muted hover:text-accent transition-colors">View all</Link>
           </div>
-          {recentPRs.length === 0 ? (
-            <p className="text-sm text-text-muted">No personal records yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {recentPRs.map((pr) => {
-                const ex = exercises.find((e) => e.id === pr.exerciseId);
-                return (
-                  <div key={pr.id} className="card p-3 flex items-center gap-3">
-                    <Trophy size={14} className="text-warning shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-text-primary truncate">{ex?.name}</p>
-                      <p className="text-xs text-text-muted font-mono">
-                        {pr.weight}{unit} × {pr.reps}
-                        {pr.rpe != null ? ` @ RPE ${pr.rpe}` : ''}
-                        {pr.estimatedOneRM ? ` → E1RM ${formatNumber(pr.estimatedOneRM, 1)}${unit}` : ''}
-                      </p>
-                    </div>
-                    <span className="text-xs text-text-muted">{formatDate(pr.date, 'short')}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <Link to="/settings" className="text-text-muted hover:text-text-primary p-1 -mr-1">
+            <Settings size={18} />
+          </Link>
         </div>
       </div>
 
-      {/* Upcoming Planned */}
-      {upcoming.length > 0 && (
-        <div>
-          <p className="section-header">Upcoming Workouts</p>
-          <div className="space-y-2">
-            {upcoming.map((pw) => (
-              <div key={pw.id} className="card p-3 flex items-center gap-3">
-                <Calendar size={14} className="text-text-muted shrink-0" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-text-primary">{pw.name}</p>
-                  <p className="text-xs text-text-muted">{formatDate(pw.date, 'long')}</p>
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-2xl mx-auto">
+
+          {/* ── B. Strength Overview ──────────────────────────────────── */}
+          <div className="px-4 pt-4 pb-3">
+            <div className="flex items-center justify-between mb-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-text-muted">Estimated Strength</h2>
+              <Link to="/progress" className="text-xs text-text-muted hover:text-accent transition-colors flex items-center gap-0.5">
+                Details <ChevronRight size={12} />
+              </Link>
+            </div>
+
+            {/* 2×2 grid on mobile, 4-col on sm+ */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <E1RMCell label="SQ" value={squat1RM} unit={unit} />
+              <E1RMCell label="BP" value={bench1RM} unit={unit} />
+              <E1RMCell label="DL" value={deadlift1RM} unit={unit} />
+              <E1RMCell label="TOTAL" value={hasTotal ? total : null} unit={unit} isTotal />
+            </div>
+          </div>
+
+          {/* ── C. Quick Actions ──────────────────────────────────────── */}
+          <div className="px-4 pb-3">
+            {activeSession ? (
+              <Link to="/train" className="block">
+                <div className="flex items-center gap-3 p-3.5 border border-accent/40 bg-accent/5 rounded"
+                  style={{ borderRadius: 4 }}>
+                  <div className="w-8 h-8 bg-accent flex items-center justify-center rounded shrink-0">
+                    <Dumbbell size={16} className="text-white" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-text-primary">Resume Workout</p>
+                    <p className="text-xs text-text-muted">{activeSession.name}</p>
+                  </div>
+                  <ArrowRight size={16} className="text-accent" />
                 </div>
-                <Link to="/train">
-                  <Button variant="ghost" size="xs">Start</Button>
+              </Link>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => { startWorkout(); navigate('/train'); }}
+                  className="flex items-center gap-2.5 p-3.5 bg-accent text-white font-semibold text-sm rounded transition-opacity hover:opacity-90 active:scale-[0.98]"
+                  style={{ borderRadius: 4 }}
+                >
+                  <Plus size={16} className="shrink-0" />
+                  Start Workout
+                </button>
+                <Link to="/programs" className="flex items-center gap-2.5 p-3.5 card font-semibold text-sm text-text-secondary hover:text-text-primary transition-colors">
+                  <Calendar size={16} className="shrink-0 text-text-muted" />
+                  Programs
+                </Link>
+                <Link to="/history" className="flex items-center gap-2.5 p-3.5 card font-semibold text-sm text-text-secondary hover:text-text-primary transition-colors">
+                  <History size={16} className="shrink-0 text-text-muted" />
+                  History
+                </Link>
+                <Link to="/progress" className="flex items-center gap-2.5 p-3.5 card font-semibold text-sm text-text-secondary hover:text-text-primary transition-colors">
+                  <BarChart2 size={16} className="shrink-0 text-text-muted" />
+                  Progress
                 </Link>
               </div>
-            ))}
+            )}
           </div>
+
+          {/* ── D. Weekly Overview ───────────────────────────────────── */}
+          <div className="px-4 pb-3">
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-text-muted mb-2.5">This Week</h2>
+            <div className="card p-3 grid grid-cols-3 divide-x divide-border">
+              <div className="text-center px-2">
+                <p className="font-heading font-bold text-2xl text-text-primary tabular-nums">{weeklyFreq}</p>
+                <p className="text-xs text-text-muted mt-0.5">Sessions</p>
+              </div>
+              <div className="text-center px-2">
+                <p className="font-heading font-bold text-2xl text-text-primary tabular-nums">
+                  {weeklyVolume > 0 ? (weeklyVolume >= 1000 ? `${(weeklyVolume / 1000).toFixed(1)}k` : formatNumber(weeklyVolume, 0)) : '—'}
+                </p>
+                <p className="text-xs text-text-muted mt-0.5">Volume · {unit}</p>
+              </div>
+              <div className="text-center px-2">
+                <p className="font-heading font-bold text-2xl text-text-primary tabular-nums">{sessions.length}</p>
+                <p className="text-xs text-text-muted mt-0.5">All Time</p>
+              </div>
+            </div>
+          </div>
+
+          {/* ── E. Next Planned Session ──────────────────────────────── */}
+          {nextPlanned ? (
+            <div className="px-4 pb-3">
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-text-muted mb-2.5">Next Session</h2>
+              <div className="card p-3.5 border-l-2 border-l-accent">
+                <div className="flex items-start gap-3">
+                  <div className="shrink-0 w-9 h-9 bg-bg-elevated flex flex-col items-center justify-center rounded">
+                    <span className="font-mono text-xs font-bold text-accent leading-none">
+                      {new Date(nextPlanned.date + 'T00:00:00').getDate()}
+                    </span>
+                    <span className="font-mono text-2xs text-text-muted leading-none">
+                      {new Date(nextPlanned.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm text-text-primary">{nextPlanned.name}</p>
+                    <p className="text-xs text-text-muted">{formatDate(nextPlanned.date, 'long')}</p>
+                    {nextPlanned.exercises.length > 0 && (
+                      <p className="text-xs text-text-muted mt-1 truncate">
+                        {nextPlanned.exercises
+                          .slice(0, 3)
+                          .map((pe) => exercises.find((e) => e.id === pe.exerciseId)?.name)
+                          .filter(Boolean)
+                          .join(' · ')}
+                        {nextPlanned.exercises.length > 3 && ` +${nextPlanned.exercises.length - 3}`}
+                      </p>
+                    )}
+                  </div>
+                  <Link to="/train">
+                    <button className="shrink-0 px-3 py-1.5 bg-accent text-white text-xs font-semibold rounded transition-opacity hover:opacity-90"
+                      style={{ borderRadius: 4 }}>
+                      Start
+                    </button>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            sessions.length > 0 && (
+              <div className="px-4 pb-3">
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-text-muted mb-2.5">Next Session</h2>
+                <div className="card p-3.5 flex items-center gap-3">
+                  <Calendar size={16} className="text-text-muted shrink-0" />
+                  <p className="text-sm text-text-muted flex-1">No session planned</p>
+                  <Link to="/programs" className="text-xs text-accent hover:opacity-80 transition-opacity">
+                    Schedule →
+                  </Link>
+                </div>
+              </div>
+            )
+          )}
+
+          {/* ── F. Strength Progression Mini Chart ──────────────────── */}
+          {sessions.length >= 2 && (squat1RM || bench1RM || deadlift1RM) && (
+            <div className="px-4 pb-3">
+              <div className="flex items-center justify-between mb-2.5">
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-text-muted">Strength Trend</h2>
+                <Link to="/progress" className="text-xs text-text-muted hover:text-accent transition-colors flex items-center gap-0.5">
+                  Full chart <ChevronRight size={12} />
+                </Link>
+              </div>
+              <div className="card p-3">
+                <MiniStrengthChart />
+              </div>
+            </div>
+          )}
+
+          {/* ── G. Recent Activity ───────────────────────────────────── */}
+          <div className="px-4 pb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+              {/* Recent workouts */}
+              <div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent Workouts</h2>
+                  <Link to="/history" className="text-xs text-text-muted hover:text-accent transition-colors">All</Link>
+                </div>
+                {recentSessions.length === 0 ? (
+                  <p className="text-xs text-text-muted py-2">No sessions yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {recentSessions.map((s) => {
+                      const setCount = s.exercises.reduce((t, e) => t + e.sets.filter((st) => st.completed).length, 0);
+                      const vol = s.exercises.reduce(
+                        (t, e) => t + e.sets.filter((st) => st.completed).reduce((sv, st) => sv + (st.weight ?? 0) * (st.reps ?? 0), 0), 0
+                      );
+                      return (
+                        <div key={s.id} className="card px-3 py-2.5 flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-text-primary truncate leading-tight">{s.name}</p>
+                            <p className="text-xs text-text-muted font-mono leading-tight mt-0.5">
+                              {formatDate(s.date, 'relative')} · {setCount}s · {formatNumber(vol, 0)}{unit}
+                            </p>
+                          </div>
+                          <Clock size={12} className="text-text-muted shrink-0" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Recent PRs */}
+              <div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent PRs</h2>
+                  <Link to="/progress?tab=records" className="text-xs text-text-muted hover:text-accent transition-colors">All</Link>
+                </div>
+                {recentPRs.length === 0 ? (
+                  <p className="text-xs text-text-muted py-2">No PRs logged yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {recentPRs.map((pr) => {
+                      const ex = exercises.find((e) => e.id === pr.exerciseId);
+                      return (
+                        <div key={pr.id} className="card px-3 py-2.5 flex items-center gap-2">
+                          <Trophy size={12} className="text-warning shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-text-primary truncate leading-tight">{ex?.name ?? '—'}</p>
+                            <p className="text-xs font-mono text-text-muted leading-tight mt-0.5">
+                              {pr.weight}{unit} × {pr.reps}
+                              {pr.rpe != null ? ` @ ${pr.rpe}` : ''}
+                              {pr.estimatedOneRM ? ` → ${formatNumber(pr.estimatedOneRM, 1)}` : ''}
+                            </p>
+                          </div>
+                          <span className="text-xs text-text-muted whitespace-nowrap">{formatDate(pr.date, 'short')}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Footer attribution */}
+          <div className="px-4 pb-6 pt-2 border-t border-border">
+            <p className="text-2xs text-text-muted font-mono text-center">LOCKOUT v1.0 · AB LABS</p>
+          </div>
+
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── E1RM Cell component ────────────────────────────────────────────────────
+function E1RMCell({
+  label, value, unit, isTotal = false,
+}: {
+  label: string;
+  value: number | null;
+  unit: string;
+  isTotal?: boolean;
+}) {
+  const hasValue = value !== null && value > 0;
+  return (
+    <div className={`card p-3 flex flex-col gap-0.5 ${isTotal ? 'col-span-1 sm:col-span-1' : ''}`}>
+      <span className="text-2xs font-mono font-semibold text-text-muted uppercase tracking-wider">{label}</span>
+      <div className="flex items-baseline gap-1">
+        <span className={`font-heading font-bold tabular-nums leading-none ${
+          hasValue
+            ? isTotal ? 'text-2xl text-text-primary' : 'text-2xl text-accent'
+            : 'text-xl text-text-muted'
+        }`}>
+          {hasValue ? formatNumber(value!, 0) : '—'}
+        </span>
+        {hasValue && (
+          <span className="text-xs text-text-muted font-mono">{unit}</span>
+        )}
+      </div>
+      {!hasValue && (
+        <span className="text-2xs text-text-muted">No data</span>
       )}
     </div>
+  );
+}
+
+// Need to import History icon locally since it was removed from main imports
+function History({ size, className }: { size: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <path d="M3 3v5h5"/>
+      <path d="M12 7v5l4 2"/>
+    </svg>
   );
 }
