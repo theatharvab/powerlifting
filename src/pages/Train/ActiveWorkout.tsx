@@ -5,7 +5,9 @@ import { Button } from '../../components/ui/Button';
 import { ExercisePicker } from './ExercisePicker';
 import { SetRow } from './SetRow';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { WorkoutSummaryModal } from './WorkoutSummaryModal';
 import { formatDuration } from '../../lib/calculations';
+import type { WorkoutSession } from '../../types';
 
 export function ActiveWorkout() {
   const {
@@ -17,6 +19,7 @@ export function ActiveWorkout() {
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [completedSession, setCompletedSession] = useState<WorkoutSession | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [collapsedExercises, setCollapsedExercises] = useState<Set<string>>(new Set());
 
@@ -168,7 +171,15 @@ export function ActiveWorkout() {
       <ConfirmDialog
         open={showFinishConfirm}
         onClose={() => setShowFinishConfirm(false)}
-        onConfirm={() => { completeWorkout(); setShowFinishConfirm(false); }}
+        onConfirm={() => {
+          completeWorkout();
+          setShowFinishConfirm(false);
+          setTimeout(() => {
+            const { sessions } = useStore.getState();
+            const done = sessions[0];
+            if (done) setCompletedSession(done);
+          }, 50);
+        }}
         title="Finish Workout?"
         message={`Save this session with ${activeSession.exercises.length} exercise(s) and ${totalSets} set(s)?`}
         confirmLabel="Finish & Save"
@@ -184,6 +195,14 @@ export function ActiveWorkout() {
         confirmLabel="Discard"
         confirmVariant="danger"
       />
+
+      {/* Completion summary */}
+      {completedSession && (
+        <WorkoutSummaryModal
+          session={completedSession}
+          onClose={() => setCompletedSession(null)}
+        />
+      )}
     </div>
   );
 }
